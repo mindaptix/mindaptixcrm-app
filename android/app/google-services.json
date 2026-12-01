@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "790779407008",
+    "project_id": "mindaptixcrm",
+    "storage_bucket": "mindaptixcrm.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:790779407008:android:8921e7be8fb7a73d5637c5",
+        "android_client_info": {
+          "package_name": "com.mindaptix.mindaptixcrmapp"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDMbj0zhAFCTZnMf9fWkw7jpUPlmgAnozY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
