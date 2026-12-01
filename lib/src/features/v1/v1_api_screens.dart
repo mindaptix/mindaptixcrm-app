@@ -843,31 +843,303 @@ class _V1AttendanceScreenState extends State<V1AttendanceScreen> {
       );
     }
     return ListView(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: EdgeInsets.fromLTRB(
+        16,
+        16,
+        16,
+        MediaQuery.paddingOf(context).bottom + 120,
+      ),
       children: [
-        Align(
-          alignment: Alignment.centerRight,
-          child: TextButton.icon(
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) =>
-                    V1AttendanceHistoryScreen(client: widget.client),
+        Row(
+          children: [
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Attendance',
+                    style: TextStyle(fontSize: 25, fontWeight: FontWeight.w900),
+                  ),
+                  SizedBox(height: 2),
+                  Text(
+                    'Manage your workday and attendance',
+                    style: TextStyle(color: Color(0xFF525252)),
+                  ),
+                ],
               ),
             ),
-            icon: const Icon(Icons.history_rounded),
-            label: const Text('Attendance history'),
-          ),
+            OutlinedButton.icon(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) =>
+                      V1AttendanceHistoryScreen(client: widget.client),
+                ),
+              ),
+              icon: const Icon(Icons.history_rounded),
+              label: const Text('History'),
+            ),
+          ],
         ),
-        _buildTopStatCards(),
-        const SizedBox(height: 16),
-        _buildHeroCard(),
-        const SizedBox(height: 24),
-        _buildRosterSection(),
-        const SizedBox(height: 80),
+        const SizedBox(height: 18),
+        _buildAttendanceCard(),
+        if (widget.employees.isNotEmpty) ...[
+          const SizedBox(height: 20),
+          _buildRosterSection(),
+        ],
       ],
     );
   }
 
+  Widget _buildAttendanceCard() => Container(
+    padding: const EdgeInsets.all(18),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: const Color(0xFFE5E5E5)),
+      boxShadow: [
+        BoxShadow(
+          color: Colors.black.withValues(alpha: 0.04),
+          blurRadius: 18,
+          offset: const Offset(0, 6),
+        ),
+      ],
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(11),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF5F3FF),
+                borderRadius: BorderRadius.circular(13),
+              ),
+              child: const Icon(
+                Icons.calendar_today_rounded,
+                color: Color(0xFF6D28D9),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _formatDateYMD(_now),
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    _formatLiveTime(_now),
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w900,
+                      color: Color(0xFF6D28D9),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+              decoration: BoxDecoration(
+                color: checkedIn && !checkedOut
+                    ? const Color(0xFF6D28D9)
+                    : const Color(0xFFF5F3FF),
+                borderRadius: BorderRadius.circular(30),
+              ),
+              child: Text(
+                checkedOut
+                    ? 'CHECKED OUT'
+                    : checkedIn
+                    ? 'CHECKED IN'
+                    : 'NOT CHECKED IN',
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                  color: checkedIn && !checkedOut
+                      ? Colors.white
+                      : const Color(0xFF6D28D9),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 18),
+        Row(
+          children: [
+            Expanded(
+              child: _attendanceTimeBox(
+                'CHECK IN',
+                checkInTime ?? 'Not marked',
+                checkInDate ?? '—',
+                Icons.login_rounded,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _attendanceTimeBox(
+                'CHECK OUT',
+                checkOutTime ?? 'Not marked',
+                checkOutDate ?? '—',
+                Icons.logout_rounded,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 20),
+        const Text(
+          'WORK MODE',
+          style: TextStyle(
+            fontSize: 11,
+            letterSpacing: 1.4,
+            fontWeight: FontWeight.w800,
+            color: Color(0xFF525252),
+          ),
+        ),
+        const SizedBox(height: 10),
+        SegmentedButton<String>(
+          segments: const [
+            ButtonSegment(
+              value: 'OFFICE',
+              icon: Icon(Icons.apartment_rounded),
+              label: Text('Office'),
+            ),
+            ButtonSegment(
+              value: 'WFH',
+              icon: Icon(Icons.home_rounded),
+              label: Text('WFH'),
+            ),
+            ButtonSegment(
+              value: 'FIELD',
+              icon: Icon(Icons.directions_car_rounded),
+              label: Text('Field'),
+            ),
+          ],
+          selected: {mode},
+          onSelectionChanged: busy
+              ? null
+              : (value) => setState(() => mode = value.first),
+          showSelectedIcon: false,
+        ),
+        if (busy || geoError != null || detail != null) ...[
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF5F3FF),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFFDDD6FE)),
+            ),
+            child: Row(
+              children: [
+                if (busy)
+                  const SizedBox(
+                    width: 17,
+                    height: 17,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                else
+                  Icon(
+                    geoError != null
+                        ? Icons.info_outline_rounded
+                        : Icons.check_circle_outline_rounded,
+                    size: 19,
+                    color: const Color(0xFF6D28D9),
+                  ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    busy ? 'Verifying GPS location…' : geoError ?? detail ?? '',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: Color(0xFF4C1D95),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+        if (undoVisible) ...[
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: busy ? null : _undo,
+            icon: const Icon(Icons.undo_rounded),
+            label: const Text('Undo accidental checkout'),
+          ),
+        ],
+        const SizedBox(height: 18),
+        FilledButton.icon(
+          onPressed: busy || checkedIn ? null : _checkIn,
+          icon: const Icon(Icons.login_rounded),
+          label: Text(checkedIn ? 'Checked In' : 'Check In'),
+        ),
+        const SizedBox(height: 10),
+        OutlinedButton.icon(
+          onPressed: busy || !checkedIn || checkedOut ? null : _checkOut,
+          icon: const Icon(Icons.logout_rounded),
+          label: Text(checkedOut ? 'Checked Out' : 'Check Out'),
+        ),
+        const SizedBox(height: 12),
+        TextButton.icon(
+          onPressed: widget.onNavigateToRegularize,
+          icon: const Icon(Icons.fact_check_outlined),
+          label: const Text('Request attendance correction'),
+        ),
+      ],
+    ),
+  );
+
+  Widget _attendanceTimeBox(
+    String label,
+    String time,
+    String date,
+    IconData icon,
+  ) => Container(
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: const Color(0xFFFAFAFA),
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: const Color(0xFFE5E5E5)),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(icon, size: 16, color: const Color(0xFF6D28D9)),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: const TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w800,
+                color: Color(0xFF525252),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 9),
+        Text(
+          time,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
+        ),
+        const SizedBox(height: 3),
+        Text(
+          date,
+          style: const TextStyle(fontSize: 11, color: Color(0xFF737373)),
+        ),
+      ],
+    ),
+  );
+
+  // Kept temporarily for compatibility with older attendance layouts.
+  // ignore: unused_element
   Widget _buildTopStatCards() {
     final presentCount = checkedIn ? 1 : 0;
     final absentCount = checkedIn ? 0 : 1;
@@ -955,6 +1227,8 @@ class _V1AttendanceScreenState extends State<V1AttendanceScreen> {
     ),
   );
 
+  // Kept temporarily for compatibility with older attendance layouts.
+  // ignore: unused_element
   Widget _buildHeroCard() => Container(
     decoration: BoxDecoration(
       borderRadius: BorderRadius.circular(24),
