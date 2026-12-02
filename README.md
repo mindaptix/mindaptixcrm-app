@@ -58,3 +58,4 @@ When you are ready to connect your live backend API:
 flutter run
 ```
 # mindaptix-crm-app
+# mindaptixcrm-app
