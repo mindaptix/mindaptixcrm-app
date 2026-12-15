@@ -749,35 +749,185 @@ class _PaymentsScreenState extends State<PaymentsScreen> {
       final rows = listOf(payments['payments']);
       final projects = listOf(payments['projectSuggestions']);
       final finance = listOf(mapOf(data['finance'])['entries']);
+      final ceo = mapOf(data['ceo']);
+      final monthly = listOf(ceo['monthly']);
+      final overdue = listOf(ceo['overdue']);
+      final topClients = listOf(ceo['topClients']);
+      final revenueByClient = listOf(ceo['revenueByClient']);
+      final expenseSplit = listOf(ceo['expenseSplit']);
+      final ledger = listOf(ceo['rows']);
       final visible = _filter == 'ALL'
           ? rows
           : rows.where((p) => str(p['status']) == _filter).toList();
+      final thisMonth = numOf(ceo['receivedThisMonth']);
+      final lastMonth = numOf(ceo['receivedLastMonth']);
+      final maxMonthly = monthly.fold<num>(
+        0,
+        (m, e) => numOf(e['received']) > m ? numOf(e['received']) : m,
+      );
+      const monthNames = [
+        'Jan',
+        'Feb',
+        'Mar',
+        'Apr',
+        'May',
+        'Jun',
+        'Jul',
+        'Aug',
+        'Sep',
+        'Oct',
+        'Nov',
+        'Dec',
+      ];
+      String monthLabel(String key) {
+        final parts = key.split('-');
+        final m = parts.length == 2 ? int.tryParse(parts[1]) ?? 0 : 0;
+        return m >= 1 && m <= 12 ? '${monthNames[m - 1]} ${parts[0]}' : key;
+      }
+
       return PageList(
         children: [
           StatGrid(
             cards: [
               {
-                'label': 'Collected',
-                'value': fmtMoney(payments['totalCollected']),
-                'detail': '${numOf(payments['paidCount'])} paid invoices',
+                'label': 'Monthly revenue',
+                'value': fmtMoney(ceo['monthlyRevenue']),
+                'detail':
+                    'Recurring ${fmtMoney(ceo['recurring'])} · One-time ${fmtMoney(ceo['temporary'])}',
               },
               {
-                'label': 'Pending',
-                'value': fmtMoney(payments['totalPending']),
-                'detail': '${numOf(payments['pendingCount'])} pending',
+                'label': 'Monthly expenses',
+                'value': fmtMoney(ceo['totalExpenses']),
+                'detail': 'Salaries, tools and overheads',
               },
               {
-                'label': 'Overdue',
-                'value': fmtMoney(payments['totalOverdue']),
-                'detail': '${numOf(payments['overdueCount'])} overdue',
+                'label': 'Net profit / month',
+                'value': fmtMoney(ceo['net']),
+                'detail': '${numOf(ceo['margin'])}% margin',
+              },
+              {
+                'label': 'Received this month',
+                'value': fmtMoney(thisMonth),
+                'detail': 'Last month ${fmtMoney(lastMonth)}',
+              },
+              {
+                'label': 'To collect',
+                'value': fmtMoney(ceo['toCollect']),
+                'detail': '${numOf(ceo['pendingCount'])} pending invoices',
               },
               {
                 'label': 'Active clients',
-                'value': '${numOf(data['activeClients'])}',
+                'value':
+                    '${numOf(ceo['activeClients'] ?? data['activeClients'])}',
                 'detail': 'Active or recent accounts',
               },
             ],
           ),
+          if (overdue.isNotEmpty) ...[
+            SectionTitle('Overdue payments', count: overdue.length),
+            for (final o in overdue.take(10))
+              EntityTile(
+                leading: IconBubble(
+                  Icons.warning_amber_rounded,
+                  color: AppColors.danger,
+                  size: 36,
+                ),
+                title:
+                    '${str(o['client'])} · ${boolOf(o['estimate']) ? '≈ ' : ''}${fmtMoney(o['amountInr'])}',
+                subtitle: 'Was due ${fmtDate(o['date'])}',
+                status: 'OVERDUE',
+              ),
+          ],
+          if (monthly.isNotEmpty) ...[
+            const SectionTitle('Money received by month'),
+            Panel(
+              child: Column(
+                children: [
+                  for (final m in monthly)
+                    ProgressRow(
+                      label: monthLabel(str(m['key'])),
+                      value: numOf(m['received']),
+                      max: maxMonthly,
+                      color: AppColors.success,
+                      trailing: fmtMoney(m['received']),
+                    ),
+                ],
+              ),
+            ),
+          ],
+          if (topClients.isNotEmpty) ...[
+            const SectionTitle('Top clients (last 6 months)'),
+            Panel(
+              child: Column(
+                children: [
+                  for (final c in topClients)
+                    KeyValue(str(c['name']), fmtMoney(c['value'])),
+                ],
+              ),
+            ),
+          ],
+          if (revenueByClient.isNotEmpty) ...[
+            SectionTitle(
+              'Monthly revenue by client',
+              count: revenueByClient.length,
+            ),
+            Panel(
+              child: Column(
+                children: [
+                  for (final c in revenueByClient)
+                    KeyValue(
+                      '${str(c['name'])} · ${str(c['category'])}',
+                      fmtMoney(c['value']),
+                    ),
+                ],
+              ),
+            ),
+          ],
+          if (expenseSplit.isNotEmpty) ...[
+            const SectionTitle('Where the money goes'),
+            Panel(
+              child: Column(
+                children: [
+                  for (final e in expenseSplit)
+                    ProgressRow(
+                      label: str(e['name']),
+                      value: numOf(e['value']),
+                      max: numOf(ceo['totalExpenses']),
+                      color: AppColors.danger,
+                      trailing: fmtMoney(e['value']),
+                    ),
+                ],
+              ),
+            ),
+          ],
+          if (ledger.isNotEmpty) ...[
+            SectionTitle('All client payments', count: ledger.length),
+            for (final r in ledger.take(60))
+              EntityTile(
+                leading: IconBubble(
+                  str(r['kind']) == 'RECEIVED'
+                      ? Icons.south_west_rounded
+                      : Icons.schedule_rounded,
+                  color: str(r['kind']) == 'RECEIVED'
+                      ? AppColors.success
+                      : (boolOf(r['overdue'])
+                            ? AppColors.danger
+                            : AppColors.warning),
+                  size: 36,
+                ),
+                title:
+                    '${str(r['client'])} · ${boolOf(r['estimate']) ? '≈ ' : ''}${fmtMoney(r['amountInr'])}',
+                subtitle: [
+                  str(r['project']),
+                  str(r['ref']),
+                  str(r['source']),
+                ].where((e) => e.isNotEmpty && e != '—').join(' · '),
+                meta:
+                    '${str(r['kind']) == 'RECEIVED' ? 'Received' : 'Due'} ${fmtDate(r['date'])}',
+                status: boolOf(r['overdue']) ? 'OVERDUE' : str(r['kind']),
+              ),
+          ],
+          SectionTitle('Manual invoices', count: rows.length),
           const SizedBox(height: 12),
           SizedBox(
             height: 48,
