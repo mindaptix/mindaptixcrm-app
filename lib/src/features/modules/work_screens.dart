@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../services/mindaptix_v1_api.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/ui/kit.dart';
+import 'kryvo_review.dart';
 
 const _priorities = [('LOW', 'Low'), ('MEDIUM', 'Medium'), ('HIGH', 'High')];
 const _projectStatuses = [
@@ -295,12 +296,13 @@ Future<void> showTaskDetail(
         KeyValue('Completion note', str(task['completionNote'])),
       if (proofs.isNotEmpty) KeyValue('Proof', proofs.join('\n')),
       if (verification.isNotEmpty) ...[
-        KeyValue(
-          'AI check',
-          '${labelize(verification['status'])}${verification['score'] == null ? '' : ' · ${numOf(verification['score'])}/100'}',
+        const SizedBox(height: 8),
+        TaskVerificationPanel(
+          verification: verification,
+          onRecheck: canLifecycle && status == 'COMPLETED'
+              ? () => act('task.reverify', {'taskId': str(task['id'])})
+              : null,
         ),
-        if (str(verification['summary']).isNotEmpty)
-          KeyValue('Summary', str(verification['summary'])),
       ],
       const SizedBox(height: 10),
       ActionRow(
@@ -971,6 +973,8 @@ class _DsrReviewScreenState extends State<DsrReviewScreen> {
                       for (final a in listOf(u['attachments']))
                         Text(str(a['name'])),
                     ],
+                    const SectionTitle('AI review'),
+                    DsrKryvoReview(client: widget.client, dsrId: str(u['id'])),
                   ],
                 ),
               ),

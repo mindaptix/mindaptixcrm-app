@@ -957,9 +957,9 @@ class MindaptixV1ApiClient {
     Map<String, String>? query,
     bool forceRefresh = false,
   }) async {
-    final uri = Uri.parse('$baseUrl/modules/$key').replace(
-      queryParameters: query == null || query.isEmpty ? null : query,
-    );
+    final uri = Uri.parse(
+      '$baseUrl/modules/$key',
+    ).replace(queryParameters: query == null || query.isEmpty ? null : query);
     final cacheKey = 'module:$uri';
     if (!forceRefresh) {
       final cached = _readCache<Map<String, dynamic>>(
@@ -994,7 +994,10 @@ class MindaptixV1ApiClient {
   }
 
   /// GET /details/{employee|project}/{id}: leadership profile pages.
-  Future<ApiResult<Map<String, dynamic>>> getDetail(String kind, String id) async {
+  Future<ApiResult<Map<String, dynamic>>> getDetail(
+    String kind,
+    String id,
+  ) async {
     final result = await _getMap('/details/$kind/$id', kind);
     if (!result.isSuccess) return ApiResult.failure(result.error);
     final data = result.data?['data'];
@@ -1065,6 +1068,57 @@ class MindaptixV1ApiClient {
       );
     } catch (e) {
       return ApiResult.failure('Network error: $e');
+    }
+  }
+
+  /// Root of the CRM API (…/api), for the few web routes that live outside /api/v1.
+  String get _apiRoot => baseUrl.replaceFirst(RegExp(r'/v1/?$'), '');
+
+  /// Kryvo AI evidence review of one DSR (Super Admin / Admin). GET returns the cached result.
+  Future<ApiResult<Map<String, dynamic>>> getDsrAiReview(String dsrId) async {
+    try {
+      final response = await _http.get(
+        Uri.parse('$_apiRoot/dsr/$dsrId/review'),
+        headers: _headers(),
+      );
+      final json = _safeJson(response);
+      if (response.statusCode == 200 && json != null)
+        return ApiResult.success(json);
+      return ApiResult.failure(
+        json?['error']?.toString() ?? 'Could not load the Kryvo review',
+      );
+    } catch (e) {
+      return ApiResult.failure('Network error: $e');
+    }
+  }
+
+  /// Runs Kryvo on a DSR's GitHub evidence. Can take up to ~3 minutes.
+  Future<ApiResult<Map<String, dynamic>>> runDsrAiReview(
+    String dsrId, {
+    bool refresh = false,
+  }) async {
+    final inner = http.Client();
+    try {
+      final response = await inner
+          .post(
+            Uri.parse('$_apiRoot/dsr/$dsrId/review'),
+            headers: _headers(),
+            body: jsonEncode({'confirmAuthor': true, 'refresh': refresh}),
+          )
+          .timeout(const Duration(seconds: 190));
+      final json = _safeJson(response);
+      final result = json?['result'];
+      if (response.statusCode == 200 && result is Map<String, dynamic>) {
+        return ApiResult.success(result);
+      }
+      return ApiResult.failure(
+        json?['error']?.toString() ??
+            'Kryvo review failed (${response.statusCode})',
+      );
+    } catch (e) {
+      return ApiResult.failure('Kryvo review did not finish: $e');
+    } finally {
+      inner.close();
     }
   }
 
