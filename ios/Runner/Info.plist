@@ -2,6 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Mindaptix CRM uses the microphone so admins can create tasks by voice.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Mindaptix CRM turns your spoken command into a task.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Mindaptix CRM uses your location to verify office attendance within the configured geofence.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>

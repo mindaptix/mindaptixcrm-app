@@ -4,6 +4,7 @@ import '../../services/mindaptix_v1_api.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/ui/kit.dart';
 import 'kryvo_review.dart';
+import 'voice_task.dart';
 
 const _priorities = [('LOW', 'Low'), ('MEDIUM', 'Medium'), ('HIGH', 'High')];
 const _projectStatuses = [
@@ -82,6 +83,21 @@ class _ManageTasksScreenState extends State<ManageTasksScreen> {
                   onChanged: (v) => setState(() => _query = v),
                 ),
               ),
+              if (widget.client.currentUser?.role == 'SUPER_ADMIN') ...[
+                const SizedBox(width: 10),
+                SizedBox(
+                  height: 48,
+                  child: IconButton.filledTonal(
+                    tooltip: 'Voice task',
+                    onPressed: () async {
+                      if (await showVoiceTaskSheet(context, widget.client)) {
+                        reload();
+                      }
+                    },
+                    icon: const Icon(Icons.mic_rounded),
+                  ),
+                ),
+              ],
               if (canAssign) ...[
                 const SizedBox(width: 10),
                 SizedBox(

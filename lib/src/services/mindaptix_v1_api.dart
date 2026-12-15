@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -1065,6 +1066,44 @@ class MindaptixV1ApiClient {
       }
       return ApiResult.failure(
         json?['error']?.toString() ?? 'Request failed (${response.statusCode})',
+      );
+    } catch (e) {
+      return ApiResult.failure('Network error: $e');
+    }
+  }
+
+  /// Super Admin voice task. `{text}` returns `{draft}` (nothing saved); `{create: true, ...}` assigns it.
+  /// Uses a longer timeout because Kryvo AI reads the spoken command.
+  Future<ApiResult<Map<String, dynamic>>> voiceTask(
+    Map<String, dynamic> body,
+  ) async {
+    try {
+      final response = await http
+          .post(
+            Uri.parse('$baseUrl/admin/voice-task'),
+            headers: _headers(),
+            body: jsonEncode(body),
+          )
+          .timeout(const Duration(seconds: 75));
+      await _extractAndSaveCookie(response);
+      final json = _safeJson(response);
+      if (response.statusCode >= 200 &&
+          response.statusCode < 300 &&
+          json != null) {
+        if (body['create'] == true) {
+          _cache.removeWhere(
+            (key, _) => key.startsWith('module:') || key.startsWith('tasks:'),
+          );
+        }
+        return ApiResult.success(json);
+      }
+      return ApiResult.failure(
+        json?['error']?.toString() ??
+            'Request failed (${response.statusCode})',
+      );
+    } on TimeoutException {
+      return const ApiResult.failure(
+        'Kryvo AI took too long. Please try again.',
       );
     } catch (e) {
       return ApiResult.failure('Network error: $e');
