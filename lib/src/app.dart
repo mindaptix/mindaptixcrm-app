@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import 'theme/app_theme.dart';
 import 'services/mindaptix_v1_api.dart';
+import 'services/push_service.dart';
 import 'features/auth/login_screen.dart';
 import 'features/workspace/workspace_shell.dart';
 import 'widgets/common/app_skeleton.dart';
@@ -44,18 +47,21 @@ class _MindaptixCrmAppState extends State<MindaptixCrmApp> {
         _checkingSession = false;
       });
     }
+    if (authenticated) unawaited(PushService.register(_client));
   }
 
   Future<String?> _handleLogin(String email, String password) async {
     final result = await _client.login(email, password);
     if (result.isSuccess) {
       if (mounted) setState(() => _isAuthenticated = true);
+      unawaited(PushService.register(_client));
       return null;
     }
     return result.error ?? 'Invalid email or password.';
   }
 
   Future<void> _handleLogout() async {
+    await PushService.unregister(_client);
     await _client.logout();
     if (mounted) setState(() => _isAuthenticated = false);
   }

@@ -4612,8 +4612,8 @@ class _LiveMetric extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Expanded(
-    child: SizedBox(
-      height: 122,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 122),
       child: Card(
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -4635,9 +4635,11 @@ class _LiveMetric extends StatelessWidget {
                       ),
                   ],
                 ),
-                const Spacer(),
+                const SizedBox(height: 16),
                 Text(
                   value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 25,
                     fontWeight: FontWeight.w900,
@@ -4646,6 +4648,8 @@ class _LiveMetric extends StatelessWidget {
                 ),
                 Text(
                   label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,

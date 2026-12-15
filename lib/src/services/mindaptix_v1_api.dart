@@ -947,6 +947,153 @@ class MindaptixV1ApiClient {
     }
   }
 
+  // ─────────────────────────────────────────────────────────────
+  // 7. Role-aware modules (same data and permissions as the web CRM)
+  // ─────────────────────────────────────────────────────────────
+
+  /// GET /modules/{key}: the data the web dashboard shows for this module and role.
+  Future<ApiResult<Map<String, dynamic>>> getModule(
+    String key, {
+    Map<String, String>? query,
+    bool forceRefresh = false,
+  }) async {
+    final uri = Uri.parse('$baseUrl/modules/$key').replace(
+      queryParameters: query == null || query.isEmpty ? null : query,
+    );
+    final cacheKey = 'module:$uri';
+    if (!forceRefresh) {
+      final cached = _readCache<Map<String, dynamic>>(
+        cacheKey,
+        const Duration(seconds: 30),
+      );
+      if (cached != null) return ApiResult.success(cached);
+    }
+    try {
+      final response = await _http.get(uri, headers: _headers());
+      await _extractAndSaveCookie(response);
+      final json = _safeJson(response);
+      if (response.statusCode == 200 && json != null) {
+        final data = json['data'];
+        final map = data is Map<String, dynamic>
+            ? data
+            : <String, dynamic>{'items': data};
+        _writeCache(cacheKey, map);
+        return ApiResult.success(map);
+      }
+      if (response.statusCode == 404 && json == null) {
+        return const ApiResult.failure(
+          'This feature needs the latest CRM server update.',
+        );
+      }
+      return ApiResult.failure(
+        json?['error']?.toString() ?? 'Failed to load (${response.statusCode})',
+      );
+    } catch (e) {
+      return ApiResult.failure('Network error: $e');
+    }
+  }
+
+  /// GET /details/{employee|project}/{id}: leadership profile pages.
+  Future<ApiResult<Map<String, dynamic>>> getDetail(String kind, String id) async {
+    final result = await _getMap('/details/$kind/$id', kind);
+    if (!result.isSuccess) return ApiResult.failure(result.error);
+    final data = result.data?['data'];
+    return data is Map<String, dynamic>
+        ? ApiResult.success(data)
+        : const ApiResult.failure('Not found');
+  }
+
+  /// GET /navigation: the signed-in role's menu, same as the web sidebar.
+  Future<ApiResult<List<String>>> getNavigationKeys() async {
+    final result = await _getMap('/navigation', 'navigation');
+    if (!result.isSuccess) return ApiResult.failure(result.error);
+    final items = (result.data?['items'] as List<dynamic>? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map((item) => item['key']?.toString() ?? '')
+        .where((key) => key.isNotEmpty)
+        .toList();
+    return ApiResult.success(items);
+  }
+
+  /// POST /actions/{action}: any write the web dashboard can do. Returns the success message.
+  Future<ApiResult<String>> runAction(
+    String action,
+    Map<String, dynamic> fields, {
+    Map<String, String> files = const {},
+  }) async {
+    try {
+      final uri = Uri.parse('$baseUrl/actions/$action');
+      http.Response response;
+      if (files.isEmpty) {
+        response = await _http.post(
+          uri,
+          headers: _headers(),
+          body: jsonEncode(fields),
+        );
+      } else {
+        final request = http.MultipartRequest('POST', uri);
+        request.headers['accept'] = 'application/json';
+        request.headers['user-agent'] = 'Mindaptix CRM Mobile (v1)';
+        if (_sessionCookie != null) {
+          request.headers['cookie'] = 'mindaptix_session=$_sessionCookie';
+        }
+        fields.forEach((key, value) {
+          if (value == null) return;
+          if (value is bool) {
+            if (value) request.fields[key] = 'on';
+          } else {
+            request.fields[key] = value.toString();
+          }
+        });
+        for (final entry in files.entries) {
+          request.files.add(
+            await http.MultipartFile.fromPath(entry.key, entry.value),
+          );
+        }
+        response = await http.Response.fromStream(await _http.send(request));
+      }
+      await _extractAndSaveCookie(response);
+      final json = _safeJson(response);
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        _cache.removeWhere(
+          (key, _) => key.startsWith('module:') || key.startsWith('tasks:'),
+        );
+        return ApiResult.success(json?['success']?.toString() ?? 'Done.');
+      }
+      return ApiResult.failure(
+        json?['error']?.toString() ?? 'Request failed (${response.statusCode})',
+      );
+    } catch (e) {
+      return ApiResult.failure('Network error: $e');
+    }
+  }
+
+  /// Registers this phone for push notifications (task deadlines, approvals, announcements).
+  Future<void> registerDevice(String token, String platform) async {
+    if (!isAuthenticated) return;
+    try {
+      await _http.post(
+        Uri.parse('$baseUrl/devices'),
+        headers: _headers(),
+        body: jsonEncode({
+          'token': token,
+          'platform': platform,
+          'appVersion': '1.1.0',
+        }),
+      );
+    } catch (_) {}
+  }
+
+  Future<void> unregisterDevice(String token) async {
+    if (!isAuthenticated) return;
+    try {
+      final request = http.Request('DELETE', Uri.parse('$baseUrl/devices'))
+        ..headers.addAll(_headers())
+        ..body = jsonEncode({'token': token});
+      await _http.send(request);
+    } catch (_) {}
+  }
+
   Future<ApiResult<Map<String, dynamic>>> _getMap(
     String path,
     String label,
