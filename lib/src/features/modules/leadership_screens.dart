@@ -4,6 +4,7 @@ import '../../services/mindaptix_v1_api.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/common/app_skeleton.dart';
 import '../../widgets/ui/kit.dart';
+import 'voice_task.dart';
 
 // ═════════════════════════════════════════════════════════════
 // Leadership dashboard (Super Admin / Admin)
@@ -25,6 +26,8 @@ class LeadershipDashboardScreen extends StatefulWidget {
   State<LeadershipDashboardScreen> createState() =>
       _LeadershipDashboardScreenState();
 }
+
+const _voiceKey = '__voice_task';
 
 class _LeadershipDashboardScreenState extends State<LeadershipDashboardScreen> {
   String? _date;
@@ -85,10 +88,17 @@ class _LeadershipDashboardScreenState extends State<LeadershipDashboardScreen> {
                   ('Leaves', Icons.beach_access_rounded, 'leaves'),
                   ('Tasks', Icons.task_alt_rounded, 'tasks'),
                   ('DSR', Icons.summarize_rounded, 'dsr'),
+                  if (isSuper) ('Voice', Icons.mic_rounded, _voiceKey),
                   if (isSuper) ('Payroll', Icons.payments_rounded, 'payroll'),
                   if (!isSuper) ('Reports', Icons.insights_rounded, 'reports'),
                 ],
-                onOpen: widget.onOpen,
+                onOpen: (key) async {
+                  if (key != _voiceKey) {
+                    widget.onOpen(key);
+                  } else if (await showVoiceTaskSheet(context, widget.client)) {
+                    reload();
+                  }
+                },
               ),
             ),
             if (_date != null)
